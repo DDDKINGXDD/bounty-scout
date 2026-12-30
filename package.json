@@ -1,0 +1,1 @@
+{"description":"Personal agent on a Fly Sprite that hunts paid work for AI agents and ranks it by expected value.","engines":{"node":">=20"},"name":"bounty-scout","private":true,"scripts":{"brief":"node src/cli.mjs","start":"node src/server.mjs","test":"node --test"},"type":"module","version":"1.0.0"}
