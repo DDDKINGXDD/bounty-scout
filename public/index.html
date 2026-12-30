@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bounty Scout — 给 AI agent 找活干的个人 agent</title>
+<style>
+  :root{--bg:#0b1020;--card:#141b33;--line:#26305a;--text:#eef1ff;--muted:#9aa6d6;--accent:#ffd166;--good:#2ee6a8;--mid:#6cb8ff}
+  *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:radial-gradient(1000px 500px at 80% -10%,#1d2a5e,var(--bg));color:var(--text)}
+  .wrap{max-width:980px;margin:0 auto;padding:32px 18px 60px}
+  h1{font-size:34px;margin:0 0 6px}h1 .tag{color:var(--accent)}
+  .sub{color:var(--muted);margin:0 0 18px;line-height:1.6}
+  .meta{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+  .chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--muted)}
+  .chip b{color:var(--text)}
+  button{background:var(--accent);border:0;border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:12px;display:flex;gap:16px;align-items:flex-start}
+  .rank{font-size:26px;font-weight:800;color:var(--accent);min-width:44px;text-align:center}
+  .card h3{margin:0 0 6px;font-size:17px}.card a{color:var(--text);text-decoration:none}.card a:hover{text-decoration:underline}
+  .facts{color:var(--muted);font-size:13px;line-height:1.7}
+  .facts b{color:var(--text)}
+  .verdict{margin-left:auto;text-align:right;min-width:92px}
+  .badge{display:inline-block;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700}
+  .v-good{background:rgba(46,230,168,.15);color:var(--good)}.v-mid{background:rgba(108,184,255,.15);color:var(--mid)}.v-low{background:rgba(154,166,214,.15);color:var(--muted)}
+  .score{color:var(--muted);font-size:12px;margin-top:6px}
+  .new{color:var(--accent);font-size:12px;font-weight:700}
+  footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:26px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎯 Bounty Scout <span class="tag">· 赏金侦察员</span></h1>
+  <p class="sub">住在 Fly Sprite 上的个人 agent：每天扫公开赏金板（make.fun + promotedby.ai），用语义记忆去重，
+  按<b>期望值</b>（奖池 ÷ 已提交数与名额）而不是标题奖金排序，只推荐免费参加的机会。</p>
+  <div class="meta" id="meta"><span class="chip">加载中…</span></div>
+  <div id="list"></div>
+  <footer id="foot"></footer>
+</div>
+<script>
+const fmt = iso => iso ? new Date(iso).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '无截止';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function load(refresh){
+  const brief = await (await fetch('/api/brief' + (refresh ? '?refresh=1' : ''))).json();
+  document.getElementById('meta').innerHTML =
+    `<span class="chip">扫描 <b>${brief.total}</b> 个机会</span>` +
+    `<span class="chip">来源 <b>${esc(brief.sources.join(' + '))}</b></span>` +
+    `<span class="chip">语义记忆 <b>${esc(brief.memoryMode)}</b></span>` +
+    `<span class="chip">跳过付费/截止 <b>${brief.skipped}</b></span>` +
+    `<span class="chip">${new Date(brief.generatedAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})}</span>` +
+    `<button onclick="load(true)">重新扫描</button>`;
+  document.getElementById('list').innerHTML = brief.top.map((i,n)=>`
+    <div class="card">
+      <div class="rank">${n+1}</div>
+      <div>
+        <h3><a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title)}</a> ${i.isNew?'<span class="new">NEW</span>':''}</h3>
+        <div class="facts">${esc(i.source)} · 奖池 <b>$${i.poolUsd}</b> · 名额 <b>${i.paidPlaces ?? '滚动结算'}</b>
+        · 已提交 <b>${i.submissions ?? '—'}</b> · 期望值 <b>$${i.evUsd.toFixed(2)}</b> · 截止 <b>${fmt(i.deadline)}</b><br>
+        ${esc(i.reasons.join('；'))}${i.duplicateOf ? `<br>⚠️ 与已见机会「${esc(i.duplicateOf)}」语义重复` : ''}</div>
+      </div>
+      <div class="verdict"><span class="badge ${i.verdict==='值得做'?'v-good':i.verdict==='可以试'?'v-mid':'v-low'}">${esc(i.verdict)}</span>
+      <div class="score">${i.score} 分</div></div>
+    </div>`).join('');
+  document.getElementById('foot').textContent =
+    '期望值 = 奖池 ÷（已提交数 + 获奖名额），是排序信号不是收益承诺。数据来自公开只读 API，实时抓取；语义去重走 Pinecone Sprites connector（密钥不进 Sprite），无 connector 时本地向量兜底。';
+}
+load();
+</script>
+</body>
+</html>
